@@ -1,206 +1,247 @@
-import { useState } from 'react'
-import { useStore, uid } from './useStore.js'
+import { useEffect, useState } from 'react'
+import {
+  AlertTriangle,
+  Bell,
+  CalendarDays,
+  CheckSquare,
+  FileBarChart,
+  Flag,
+  LayoutDashboard,
+  MoreHorizontal,
+  Moon,
+  Plus,
+  Rocket,
+  Search,
+  Settings as Cog,
+  StickyNote,
+  Sun,
+} from 'lucide-react'
+import { useApp } from './lib/store.jsx'
+import { newTask } from './lib/model.js'
+import { today } from './lib/date.js'
+import { go } from './lib/browser.js'
+import { ConfirmDialog, Modal, Toasts } from './components/ui.jsx'
+import { TaskModal } from './components/tasks.jsx'
+import CommandPalette from './components/CommandPalette.jsx'
+import Dashboard from './views/Dashboard.jsx'
+import Tasks from './views/Tasks.jsx'
+import Releases from './views/Releases.jsx'
+import ReleaseDetail from './views/ReleaseDetail.jsx'
+import Calendar from './views/Calendar.jsx'
+import Standup from './views/Standup.jsx'
+import Notes from './views/Notes.jsx'
+import Reminders from './views/Reminders.jsx'
+import Sprints from './views/Sprints.jsx'
+import { useReminders } from './lib/useReminders.js'
+import Settings from './views/Settings.jsx'
 
-const today = () => new Date().toISOString().slice(0, 10)
-const PRIORITIES = ['high', 'medium', 'low']
-const STATUSES = ['planned', 'in progress', 'released']
+const PAGES = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'sprints', label: 'Sprints', icon: Flag },
+  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  // The first four pages are the tabs of the phone's bottom bar; the rest are under More.
+  { id: 'releases', label: 'Releases', icon: Rocket },
+  { id: 'reminders', label: 'Reminders', icon: Bell },
+  { id: 'standup', label: 'Reports', icon: FileBarChart },
+  { id: 'notes', label: 'Notes', icon: StickyNote },
+  { id: 'settings', label: 'Settings', icon: Cog },
+]
 
-function Todos({ state, setState }) {
-  const [text, setText] = useState('')
-  const [priority, setPriority] = useState('medium')
-  const [due, setDue] = useState('')
-  const [filter, setFilter] = useState('open')
+const readRoute = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
 
-  const update = (fn) => setState((s) => ({ ...s, todos: fn(s.todos) }))
-  const add = (e) => {
-    e.preventDefault()
-    if (!text.trim()) return
-    update((t) => [{ id: uid(), text: text.trim(), priority, due, done: false }, ...t])
-    setText('')
-    setDue('')
-  }
-  const shown = state.todos
-    .filter((t) => (filter === 'all' ? true : filter === 'open' ? !t.done : t.done))
-    .sort(
-      (a, b) =>
-        PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) ||
-        (a.due || '9').localeCompare(b.due || '9')
-    )
-
-  return (
-    <section>
-      <form className="row add" onSubmit={add}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="New todo…" />
-        <select value={priority} onChange={(e) => setPriority(e.target.value)}>
-          {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-        </select>
-        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        <button>Add</button>
-      </form>
-      <div className="chips">
-        {['open', 'done', 'all'].map((f) => (
-          <button key={f} className={filter === f ? 'chip on' : 'chip'} onClick={() => setFilter(f)}>{f}</button>
-        ))}
-      </div>
-      <ul className="list">
-        {shown.map((t) => (
-          <li key={t.id} className={t.done ? 'done' : ''}>
-            <input
-              type="checkbox"
-              checked={t.done}
-              onChange={() => update((ts) => ts.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))}
-            />
-            <span className="grow">{t.text}</span>
-            <span className={`tag ${t.priority}`}>{t.priority}</span>
-            {t.due && <span className={`due ${!t.done && t.due < today() ? 'late' : ''}`}>{t.due}</span>}
-            <button className="x" onClick={() => update((ts) => ts.filter((x) => x.id !== t.id))}>✕</button>
-          </li>
-        ))}
-        {!shown.length && <li className="empty">Nothing here.</li>}
-      </ul>
-    </section>
-  )
-}
-
-function Release({ r, patch, remove }) {
-  const [item, setItem] = useState('')
-  const [open, setOpen] = useState(false)
-  const done = r.checklist.filter((c) => c.done).length
-  const pct = r.checklist.length ? Math.round((done / r.checklist.length) * 100) : 0
-  const setList = (fn) => patch({ checklist: fn(r.checklist) })
-
-  return (
-    <div className="card">
-      <div className="row" onClick={() => setOpen(!open)} style={{ cursor: 'pointer' }}>
-        <strong className="grow">{r.name}</strong>
-        <span className="due">{r.date}</span>
-        <span className={`tag s-${r.status.replace(' ', '')}`}>{r.status}</span>
-      </div>
-      <div className="bar"><div style={{ width: pct + '%' }} /></div>
-      <small>{done}/{r.checklist.length} checklist items ({pct}%)</small>
-      {open && (
-        <>
-          <div className="row">
-            <select value={r.status} onChange={(e) => patch({ status: e.target.value })}>
-              {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-            <input type="date" value={r.date} onChange={(e) => patch({ date: e.target.value })} />
-            <button className="danger" onClick={() => confirm('Delete this release?') && remove()}>Delete</button>
-          </div>
-          <textarea
-            placeholder="Plan / scope / notes…"
-            value={r.notes}
-            onChange={(e) => patch({ notes: e.target.value })}
-          />
-          <ul className="list">
-            {r.checklist.map((c) => (
-              <li key={c.id} className={c.done ? 'done' : ''}>
-                <input
-                  type="checkbox"
-                  checked={c.done}
-                  onChange={() => setList((l) => l.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)))}
-                />
-                <span className="grow">{c.text}</span>
-                <button className="x" onClick={() => setList((l) => l.filter((x) => x.id !== c.id))}>✕</button>
-              </li>
-            ))}
-          </ul>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!item.trim()) return
-              setList((l) => [...l, { id: uid(), text: item.trim(), done: false }])
-              setItem('')
-            }}
-          >
-            <input value={item} onChange={(e) => setItem(e.target.value)} placeholder="Add checklist item…" />
-            <button>Add</button>
-          </form>
-        </>
-      )}
-    </div>
-  )
-}
-
-function Releases({ state, setState }) {
-  const [name, setName] = useState('')
-  const [date, setDate] = useState('')
-  const add = (e) => {
-    e.preventDefault()
-    if (!name.trim()) return
-    const rel = {
-      id: uid(), name: name.trim(), date, status: 'planned', notes: '',
-      checklist: state.template.map((text) => ({ id: uid(), text, done: false })),
+function useRoute() {
+  const [route, setRoute] = useState(readRoute)
+  useEffect(() => {
+    const onChange = () => {
+      setRoute(readRoute())
+      window.scrollTo(0, 0)
     }
-    setState((s) => ({ ...s, releases: [rel, ...s.releases] }))
-    setName(''); setDate('')
-  }
-  const patch = (id) => (p) =>
-    setState((s) => ({ ...s, releases: s.releases.map((r) => (r.id === id ? { ...r, ...p } : r)) }))
-  const remove = (id) => () =>
-    setState((s) => ({ ...s, releases: s.releases.filter((r) => r.id !== id) }))
-
-  return (
-    <section>
-      <form className="row add" onSubmit={add}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Release name, e.g. v2.4.0" />
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <button>New release</button>
-      </form>
-      {state.releases.map((r) => <Release key={r.id} r={r} patch={patch(r.id)} remove={remove(r.id)} />)}
-      {!state.releases.length && <p className="empty">No releases yet. New ones start with your default checklist.</p>}
-    </section>
-  )
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  return route
 }
 
-function Settings({ state, setState }) {
-  const [text, setText] = useState(state.template.join('\n'))
-  const saveTemplate = () =>
-    setState((s) => ({ ...s, template: text.split('\n').map((l) => l.trim()).filter(Boolean) }))
-  const exportData = () => {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }))
-    a.download = `daily-work-${today()}.json`
-    a.click()
-  }
-  const importData = (e) => {
-    const f = e.target.files[0]
-    if (!f) return
-    f.text().then((t) => {
-      try { setState((s) => ({ ...s, ...JSON.parse(t) })) } catch { alert('Invalid file') }
-    })
-  }
-  return (
-    <section>
-      <h3>Default release checklist</h3>
-      <small>One item per line. Used for every new release.</small>
-      <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} />
-      <button onClick={saveTemplate}>Save checklist</button>
-      <h3>Backup</h3>
-      <small>Data lives in this browser only. Export regularly or to move between devices.</small>
-      <div className="row">
-        <button onClick={exportData}>Export JSON</button>
-        <label className="btn">Import JSON<input type="file" accept="application/json" hidden onChange={importData} /></label>
-      </div>
-    </section>
-  )
+function useTheme(theme) {
+  const query = '(prefers-color-scheme: dark)'
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const onChange = () => setSystemDark(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  const dark = theme === 'dark' || (theme === 'system' && systemDark)
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f172a' : '#4f46e5')
+  }, [dark])
+  return dark
+}
+
+function useInstall() {
+  const [prompt, setPrompt] = useState(null)
+  useEffect(() => {
+    const onPrompt = (e) => {
+      e.preventDefault()
+      setPrompt(e)
+    }
+    const onInstalled = () => setPrompt(null)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+  return prompt
+    ? async () => {
+        await prompt.prompt()
+        setPrompt(null)
+      }
+    : null
+}
+
+// Re-render when the date changes, so "today" stays right in an app left open overnight.
+function useToday() {
+  const [day, setDay] = useState(today)
+  useEffect(() => {
+    const check = () => setDay(today())
+    const timer = setInterval(check, 60000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
+  return day
 }
 
 export default function App() {
-  const [state, setState] = useStore()
-  const [tab, setTab] = useState('todos')
-  const tabs = { todos: Todos, releases: Releases, settings: Settings }
-  const View = tabs[tab]
+  const { state, setState, editTask, saveError } = useApp()
+  const route = useRoute()
+  const dark = useTheme(state.settings.theme)
+  const install = useInstall()
+  const day = useToday()
+  const alerts = useReminders()
+  const [search, setSearch] = useState(false)
+  const [more, setMore] = useState(false)
+  const page = PAGES.some((p) => p.id === route[0]) ? route[0] : 'dashboard'
+  const params = route.slice(1)
+  const overdue = state.tasks.filter((t) => t.status !== 'done' && t.due && t.due < day).length
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
+      const dialogOpen = !!document.querySelector('.modal')
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (!dialogOpen) setSearch(true)
+      } else if (e.key.toLowerCase() === 'n' && !typing && !dialogOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        editTask(newTask())
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [editTask])
+
+  const toggleTheme = () =>
+    setState((s) => ({ ...s, settings: { ...s.settings, theme: dark ? 'light' : 'dark' } }))
+
+  const navButton = (p) => (
+    <button
+      key={p.id}
+      className={page === p.id ? 'nav-item on' : 'nav-item'}
+      onClick={() => {
+        setMore(false)
+        go(p.id)
+      }}
+      aria-current={page === p.id ? 'page' : undefined}
+    >
+      <p.icon size={18} />
+      <span>{p.label}</span>
+      {p.id === 'tasks' && !!overdue && <em title={`${overdue} overdue`}>{overdue}</em>}
+      {p.id === 'reminders' && !!alerts.length && <em title={`${alerts.length} due`}>{alerts.length}</em>}
+    </button>
+  )
+
+  const views = {
+    dashboard: <Dashboard alerts={alerts} />,
+    reminders: <Reminders alerts={alerts} />,
+    sprints: <Sprints id={params[0]} />,
+    tasks: <Tasks key={params.join('/')} params={params} />,
+    releases: params[0] ? <ReleaseDetail key={params[0]} id={params[0]} /> : <Releases />,
+    calendar: <Calendar />,
+    standup: <Standup />,
+    notes: <Notes id={params[0]} />,
+    settings: <Settings install={install} />,
+  }
+
   return (
-    <div className="app">
-      <header><h1>Daily Work</h1></header>
-      <nav>
-        {Object.keys(tabs).map((t) => (
-          <button key={t} className={tab === t ? 'tab on' : 'tab'} onClick={() => setTab(t)}>{t}</button>
-        ))}
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <img src="/icon.svg" alt="" width="30" height="30" />
+          <strong>Daily Work</strong>
+        </div>
+        <nav>{PAGES.map(navButton)}</nav>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <div className="brand narrow-only">
+            <img src="/icon.svg" alt="" width="28" height="28" />
+          </div>
+          <button className="search-btn" onClick={() => setSearch(true)}>
+            <Search size={16} />
+            <span>Search…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <button
+            className="icon-btn bordered bell"
+            onClick={() => go('reminders')}
+            aria-label={alerts.length ? `Reminders, ${alerts.length} due` : 'Open reminders'}
+          >
+            <Bell size={17} />
+            {!!alerts.length && <em>{alerts.length}</em>}
+          </button>
+          <button className="icon-btn bordered" onClick={toggleTheme} aria-label={dark ? 'Use light theme' : 'Use dark theme'}>
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <button className="btn" onClick={() => editTask(newTask())}>
+            <Plus size={16} /> <span className="wide-only">New task</span>
+          </button>
+        </header>
+        <main>
+          {saveError && (
+            <div className="banner">
+              <AlertTriangle size={16} />
+              <span>Changes cannot be saved in this browser. Download a backup from Settings before closing.</span>
+            </div>
+          )}
+          {views[page]}
+        </main>
+      </div>
+
+      <nav className="bottom-nav">
+        {PAGES.slice(0, 4).map(navButton)}
+        <button className={PAGES.slice(4).some((p) => p.id === page) ? 'nav-item on' : 'nav-item'} onClick={() => setMore(true)}>
+          <MoreHorizontal size={18} />
+          <span>More</span>
+        </button>
       </nav>
-      <View state={state} setState={setState} />
+
+      {more && (
+        <Modal title="More" onClose={() => setMore(false)} size="small">
+          <div className="more-list">{PAGES.slice(4).map(navButton)}</div>
+        </Modal>
+      )}
+      {search && <CommandPalette pages={PAGES} onClose={() => setSearch(false)} />}
+      <TaskModal />
+      <ConfirmDialog />
+      <Toasts />
     </div>
   )
 }

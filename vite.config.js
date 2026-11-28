@@ -7,17 +7,21 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'icon-180.png'],
+      // Opens the app when a reminder notification is clicked.
+      workbox: { importScripts: ['sw-notify.js'] },
       manifest: {
         name: 'Daily Work',
         short_name: 'Daily Work',
         description: 'Personal todos, release plans and release checklists',
-        theme_color: '#2563eb',
+        theme_color: '#4f46e5',
         background_color: '#f8fafc',
         display: 'standalone',
         start_url: '/',
         icons: [
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),
