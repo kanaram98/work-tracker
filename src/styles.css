@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+.app { max-width: 720px; margin: 0 auto; padding: 12px; }
+h1 { font-size: 1.4rem; margin: 8px 0; }
+nav { display: flex; gap: 6px; margin-bottom: 12px; }
+.tab { flex: 1; text-transform: capitalize; background: #e2e8f0; color: #0f172a; }
+.tab.on { background: #2563eb; color: #fff; }
+button, .btn { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; font: inherit; cursor: pointer; display: inline-block; }
+button.danger { background: #dc2626; }
+input, select, textarea { font: inherit; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+textarea { width: 100%; min-height: 80px; margin: 8px 0; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.add input:first-child { flex: 1; min-width: 160px; }
+.grow { flex: 1; }
+.chips { display: flex; gap: 6px; margin: 8px 0; }
+.chip { background: #e2e8f0; color: #0f172a; padding: 4px 12px; border-radius: 99px; }
+.chip.on { background: #0f172a; color: #fff; }
+.list { list-style: none; padding: 0; margin: 8px 0; }
+.list li { display: flex; gap: 8px; align-items: center; background: #fff; padding: 8px; border-radius: 6px; margin-bottom: 4px; border: 1px solid #e2e8f0; }
+.list li.done .grow { text-decoration: line-through; color: #94a3b8; }
+.x { background: transparent; color: #94a3b8; padding: 2px 6px; }
+.tag { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #e2e8f0; }
+.tag.high { background: #fecaca; } .tag.medium { background: #fde68a; } .tag.low { background: #bbf7d0; }
+.tag.s-inprogress { background: #bfdbfe; } .tag.s-released { background: #bbf7d0; }
+.due { font-size: .8rem; color: #64748b; } .due.late { color: #dc2626; font-weight: 600; }
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin: 8px 0; }
+.bar { height: 6px; background: #e2e8f0; border-radius: 99px; margin: 8px 0 4px; overflow: hidden; }
+.bar div { height: 100%; background: #16a34a; }
+.empty { color: #64748b; text-align: center; }
+small { color: #64748b; }
